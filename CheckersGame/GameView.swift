@@ -351,6 +351,8 @@ struct PremiumView: View {
                     Text(err).font(.caption).foregroundStyle(.red)
                 }
 
+                LegalLinks(color: .secondary)
+
                 Spacer()
             }
             .toolbar {

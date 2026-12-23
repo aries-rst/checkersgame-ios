@@ -21,6 +21,7 @@ struct SettingsView: View {
                     premiumRow
                     statusFooter
                     resetStatsRow
+                    LegalLinks(color: cream.opacity(0.75))
                 }
                 .padding(20)
             }
@@ -148,6 +149,21 @@ struct SettingsView: View {
                     .fill(felt.opacity(0.35))
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(cream.opacity(0.12), lineWidth: 1))
             )
+    }
+}
+
+/// Privacy Policy and Terms of Use: Settings and the Premium screen.
+struct LegalLinks: View {
+    let color: Color
+    @ObservedObject private var lang = AppLang.shared
+    var body: some View {
+        HStack(spacing: 20) {
+            Link(destination: URL(string: "https://arestilabs.com/privacy")!) { Text(t("Privacy Policy", "Конфиденциальность")).underline() }
+            Link(destination: URL(string: "https://arestilabs.com/terms")!) { Text(t("Terms of Use", "Условия использования")).underline() }
+        }
+        .font(.footnote)
+        .foregroundStyle(color)
+        .frame(maxWidth: .infinity)
     }
 }
 
