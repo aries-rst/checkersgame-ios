@@ -1,241 +1,250 @@
 import SwiftUI
 
-/// Root screen — same structural pattern as the other games in this
-/// portfolio (Domino Yard got this first): language toggle + header up top,
-/// a rule-variant picker, primary actions as full-width cards, a utility
-/// row for Stats/Rules/Settings, cross-promo at the bottom, and (free tier
-/// only) a pinned banner ad below everything. No standalone Premium menu
-/// entry (moved into Settings) and no Exit/quit button (Apple Guideline
-/// 4.0 risk).
+/// Buttons and cards in the colours of the chosen theme.
+struct Wide: View {
+    let icon: String
+    let text: String
+    var badge: String? = nil
+    var primary = false
+    @ObservedObject private var theme = Theme.shared
+    var body: some View {
+        let ui = theme.ui
+        HStack(spacing: 10) {
+            Image(systemName: icon).frame(width: 26)
+            Text(text).fontWeight(.semibold).multilineTextAlignment(.leading)
+            Spacer(minLength: 4)
+            if let b = badge { Text(b).font(.subheadline.bold()).foregroundStyle(primary ? ui.onAccent : ui.accent) }
+            if !primary { Image(systemName: "chevron.forward").font(.caption).opacity(0.6) }
+        }
+        .foregroundStyle(primary ? ui.onAccent : ui.text)
+        .padding(.vertical, 14)
+        .padding(.horizontal, 16)
+        .background(RoundedRectangle(cornerRadius: 14).fill(primary ? ui.accent : ui.bg2)
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(ui.accent.opacity(primary ? 0 : 0.35), lineWidth: 1)))
+    }
+}
+
+struct Chips: View {
+    let title: String
+    let items: [(String, Bool, () -> Void)]
+    @ObservedObject private var theme = Theme.shared
+    var body: some View {
+        let ui = theme.ui
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title.uppercased()).font(.caption.bold()).foregroundStyle(ui.muted)
+            HStack(spacing: 8) {
+                ForEach(Array(items.enumerated()), id: \.offset) { _, i in
+                    Button { i.2(); Sfx.shared.play("tick") } label: {
+                        Text(i.0).font(.system(size: 14, weight: .semibold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+                            .foregroundStyle(ui.text)
+                            .padding(.horizontal, 4)
+                            .frame(maxWidth: .infinity, minHeight: 46)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(i.1 ? ui.accent.opacity(0.24) : ui.bg2)
+                                .overlay(RoundedRectangle(cornerRadius: 12).stroke(i.1 ? ui.accent : .clear, lineWidth: 1.5)))
+                    }
+                    .accessibilityAddTraits(i.1 ? .isSelected : [])
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+func levelName(_ l: Int) -> String { k(["easy", "medium", "hard", "master"][max(0, min(3, l))]) }
+func variantName(_ v: Variant) -> String { k("v_" + v.rawValue) }
+
+/// Two by two: the four rule sets.
+struct VariantPicker: View {
+    let selected: Variant
+    let pick: (Variant) -> Void
+    @ObservedObject private var theme = Theme.shared
+    var body: some View {
+        let ui = theme.ui
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+            ForEach(Variant.allCases, id: \.self) { v in
+                Button { pick(v); Sfx.shared.play("tick") } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(v.n == 10 ? "10×10" : "8×8").font(.caption.bold()).foregroundStyle(ui.accent)
+                        Text(variantName(v)).font(.system(size: 16, weight: .bold)).foregroundStyle(ui.text).lineLimit(2).minimumScaleFactor(0.75)
+                        Text(k("s_" + v.rawValue)).font(.caption).foregroundStyle(ui.muted).lineLimit(3)
+                    }
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(v == selected ? ui.accent.opacity(0.22) : ui.bg2)
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(ui.accent.opacity(v == selected ? 1 : 0.3), lineWidth: v == selected ? 2 : 1)))
+                }
+                .accessibilityAddTraits(v == selected ? .isSelected : [])
+            }
+        }
+    }
+}
+
 struct ContentView: View {
     @StateObject private var store = StoreManager()
     @ObservedObject private var lang = AppLang.shared
-    @State private var options = GameOptions.load()
+    @ObservedObject private var theme = Theme.shared
+    @ObservedObject private var update = UpdateCheck.shared
+    @ObservedObject private var ads = AdsState.shared
+    @Environment(\.openURL) private var openURL
+    @State private var options = Store.options
+    @State private var game: Game? = nil
     @State private var showGame = false
-    @State private var showLobby = false
-    @State private var showPremium = false
-    @State private var showStats = false
-    @State private var showRules = false
-    @State private var showSettings = false
+    @State private var auto = Store.auto
+    @State private var daily = Store.daily
+    @State private var sheet: Sheet? = nil
 
-    private let wood = Color(red: 0.16, green: 0.10, blue: 0.06)
-    private let brass = Color(red: 0.79, green: 0.59, blue: 0.17)
-    private let cream = Color(red: 0.94, green: 0.90, blue: 0.82)
-    private let felt = Color(red: 0.11, green: 0.24, blue: 0.17)
+    enum Sheet: String, Identifiable { case saves, stats, settings, rules, premium, lobby; var id: String { rawValue } }
 
     var body: some View {
+        let ui = theme.ui
         NavigationStack {
             ZStack {
-                wood.ignoresSafeArea()
-                VStack(spacing: 0) {
-                    ScrollView {
-                        VStack(spacing: 24) {
-                            languageToggle
-                            header
-                            variantPicker
-                            primaryActions
-                            utilityRow
-                            CrossPromoSection(accent: brass, textColor: cream, cardFill: Color.white.opacity(0.06))
+                ui.bg.ignoresSafeArea()
+                ScrollView {
+                    VStack(spacing: 18) {
+                        languageMenu
+                        header
+                        if update.available { Button { openURL(UpdateCheck.page) } label: { Wide(icon: "arrow.down.circle.fill", text: k("newVersion"), primary: true) } }
+                        if let a = auto {
+                            Button { start(Game(a)) } label: { Wide(icon: "play.fill", text: k("continue") + " · " + variantName(a.variant), primary: true) }
                         }
-                        .padding(20)
+                        VariantPicker(selected: options.variant) { options.variant = $0 }
+                        Chips(title: k("opponent"), items: [(k("vsBot"), options.mode == .bot, { options.mode = .bot }), (k("hotseat"), options.mode == .human, { options.mode = .human })])
+                        if options.mode == .bot {
+                            Chips(title: k("level"), items: (0..<4).map { l in (levelName(l), options.level == l, { options.level = l }) })
+                            Chips(title: k("color"), items: [(k("white"), options.color == 1, { options.color = 1 }), (k("black"), options.color == -1, { options.color = -1 }), (k("random"), options.color == 0, { options.color = 0 })])
+                        }
+                        Button { Store.options = options; Store.auto = nil; start(Game(options)) } label: { Wide(icon: "circle.grid.cross.fill", text: k("start"), primary: true) }
+                        VStack(spacing: 10) {
+                            Button { openDaily() } label: { Wide(icon: "puzzlepiece.fill", text: k("daily"), badge: dailyBadge) }
+                            Button { sheet = .lobby } label: { Wide(icon: "antenna.radiowaves.left.and.right", text: k("netBtn")) }
+                            Button { sheet = .premium } label: { Wide(icon: "crown.fill", text: k("premTitle"), badge: store.isPremium ? "✓" : store.priceText) }
+                        }
+                        HStack(spacing: 10) {
+                            small("folder.fill", k("savesShort"), .saves)
+                            small("chart.bar.fill", k("stats"), .stats)
+                            small("book.fill", k("rulesBtn"), .rules)
+                            small("gearshape.fill", k("settings"), .settings)
+                        }
+                        Link(destination: SiteLinks.site) {
+                            HStack {
+                                Image(systemName: "globe").foregroundStyle(ui.accent)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(k("otherGames")).font(.subheadline.weight(.semibold)).foregroundStyle(ui.text)
+                                    Text(verbatim: "arestilabs.com").font(.caption).foregroundStyle(ui.muted)
+                                }
+                                Spacer()
+                                Image(systemName: "arrow.up.right.square").font(.caption).foregroundStyle(ui.accent)
+                            }
+                            .padding(12)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(ui.bg2.opacity(0.7)))
+                        }
+                        LegalLinks(color: ui.muted)
+                        if ads.privacyOptions && !store.isPremium {
+                            Button(k("adPrivacy")) { Ads.showPrivacyOptions() }.font(.footnote).foregroundStyle(ui.muted)
+                        }
                     }
-                    if !store.isPremium {
-                        BannerAdView().frame(height: 50)
-                    }
+                    .padding(18)
+                    .frame(maxWidth: 600)
+                    .frame(maxWidth: .infinity)
                 }
             }
-            .navigationDestination(isPresented: $showGame) {
-                GameView(store: store, variant: options.variant)
-            }
-            .navigationDestination(isPresented: $showLobby) {
-                MultiplayerLobbyView(store: store)
-            }
-            .navigationDestination(isPresented: $showStats) {
-                StatsView()
-            }
-            .navigationDestination(isPresented: $showRules) {
-                RulesView()
-            }
-            .navigationDestination(isPresented: $showSettings) {
-                SettingsView(store: store)
-            }
-            .sheet(isPresented: $showPremium) {
-                PremiumView(store: store)
+            .safeAreaInset(edge: .bottom) { if !store.isPremium { BannerAdView().frame(maxWidth: .infinity) } }
+            .navigationDestination(isPresented: $showGame) { if let g = game { GameScreen(game: g, store: store) } }
+            .onChange(of: showGame) { if !$0 { auto = Store.auto; daily = Store.daily } }
+            .sheet(item: $sheet) { s in
+                Group {
+                    switch s {
+                    case .saves: SavesView { sv in sheet = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { start(Game(sv)) } }
+                    case .stats: StatsView()
+                    case .settings: SettingsView(store: store)
+                    case .rules: RulesView(variant: options.variant)
+                    case .premium: PremiumView(store: store)
+                    case .lobby: LobbyView(store: store, variant: options.variant)
+                    }
+                }
+                .environment(\.layoutDirection, lang.direction)
+                .preferredColorScheme(.dark)
             }
         }
+        .environment(\.layoutDirection, lang.direction)
+        .tint(ui.accent)
         .preferredColorScheme(.dark)
-        .onAppear { Ads.start() }
+        .onAppear {
+            Ads.start()
+            update.check()
+            #if DEBUG
+            openShot()
+            #endif
+        }
     }
 
-    // MARK: - Header
+    private func start(_ g: Game) { game = g; showGame = true }
 
-    private var languageToggle: some View {
+    private var dailyBadge: String? {
+        if daily.last == Puzzle.today() { return "✓ 🔥\(daily.streak)" }
+        return daily.last == Puzzle.yesterday() && daily.streak > 0 ? "🔥\(daily.streak)" : nil
+    }
+    private func openDaily() { if let p = Puzzle.ofToday() { start(Game(puzzle: p)) } }
+
+    private var languageMenu: some View {
         HStack {
             Spacer()
-            Button {
-                AppLang.shared.isRussian.toggle()
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "globe")
-                    Text(lang.isRussian ? "EN" : "RU")
-                        .fontWeight(.semibold)
+            Menu {
+                ForEach(AppLang.all, id: \.code) { l in
+                    Button { lang.code = l.code } label: { if l.code == lang.code { Label(l.name, systemImage: "checkmark") } else { Text(l.name) } }
                 }
-                .font(.caption)
-                .foregroundStyle(cream)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(
-                    Capsule().fill(Color.white.opacity(0.08))
-                        .overlay(Capsule().stroke(brass.opacity(0.6), lineWidth: 1))
-                )
+            } label: {
+                HStack(spacing: 4) { Image(systemName: "globe"); Text(lang.name).fontWeight(.semibold) }
+                    .font(.caption)
+                    .foregroundStyle(theme.ui.text)
+                    .padding(.vertical, 7)
+                    .padding(.horizontal, 12)
+                    .background(Capsule().fill(theme.ui.bg2).overlay(Capsule().stroke(theme.ui.accent.opacity(0.5), lineWidth: 1)))
             }
         }
     }
 
     private var header: some View {
-        VStack(spacing: 6) {
-            Image(systemName: "checkerboard.rectangle")
-                .font(.system(size: 48))
-                .foregroundStyle(brass)
-            Text("CHECKERS CLUB")
-                .font(.system(size: 28, weight: .heavy, design: .serif))
-                .foregroundStyle(cream)
-                .tracking(2)
-            Text(t("4 rule variants · 2 players", "4 варианта правил · 2 игрока"))
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(brass)
-                .multilineTextAlignment(.center)
+        VStack(spacing: 4) {
+            HStack(spacing: -10) { PieceView(p: -1).frame(width: 58, height: 58); PieceView(p: 2).frame(width: 58, height: 58) }.environment(\.layoutDirection, .leftToRight)
+            Text(verbatim: "CHECKERS CLUB").font(.system(size: 27, weight: .heavy, design: .serif)).tracking(2).foregroundStyle(theme.ui.text)
+            Text(k("subtitle")).font(.footnote).foregroundStyle(theme.ui.accent).multilineTextAlignment(.center)
         }
     }
 
-    // MARK: - Variant picker
-
-    private var variantPicker: some View {
-        VStack(spacing: 10) {
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                ForEach(CheckersVariant.allCases, id: \.self) { v in
-                    Button {
-                        options.variant = v
-                        options.save()
-                    } label: {
-                        Text(variantTitle(v))
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(cream)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                            .background(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .fill(felt.opacity(0.4))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 12)
-                                            .stroke(options.variant == v ? brass : cream.opacity(0.15), lineWidth: options.variant == v ? 2 : 1)
-                                    )
-                            )
-                    }
-                }
+    private func small(_ icon: String, _ text: String, _ s: Sheet) -> some View {
+        Button { sheet = s } label: {
+            VStack(spacing: 5) {
+                Image(systemName: icon).font(.title3)
+                Text(text).font(.caption2.bold()).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.7)
             }
-            Text(variantHelp(options.variant))
-                .font(.system(size: 12))
-                .foregroundStyle(brass.opacity(0.85))
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 4)
+            .foregroundStyle(theme.ui.text)
+            .padding(.horizontal, 3)
+            .frame(maxWidth: .infinity, minHeight: 66)
+            .background(RoundedRectangle(cornerRadius: 12).fill(theme.ui.bg2))
         }
     }
 
-    private func variantTitle(_ v: CheckersVariant) -> String {
-        switch v {
-        case .russian: return t("Russian", "Русские")
-        case .giveaway: return t("Giveaway", "Поддавки")
-        case .international: return t("International", "Международные")
-        case .english: return t("English", "Английские")
+    #if DEBUG
+    /// Opens a screen for the pictures made by the GitHub build ("-shot russian_en_suzani"); not in the App Store build.
+    private func openShot() {
+        guard let name = Shots.name else { return }
+        if name == "switch" {  // the language changes while the screen is open
+            lang.code = "ru"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { lang.code = Shots.lang }
+            return
         }
+        lang.code = Shots.lang
+        theme.id = Shots.theme
+        options.level = 3
+        if let v = Variant(rawValue: name) { options.variant = v; options.mode = .bot; options.color = 1; let g = Game(options); g.demo(); start(g); return }
+        if name == "daily" { openDaily(); return }
+        if name == "human" { options.mode = .human; let g = Game(options); g.demo(); start(g); return }
+        sheet = Sheet(rawValue: name)
     }
-
-    private func variantHelp(_ v: CheckersVariant) -> String {
-        switch v {
-        case .russian:
-            return t("Standard 8×8 draughts. Capture any direction, kings fly.", "Стандартные шашки 8×8. Бой в любую сторону, дамка летает.")
-        case .giveaway:
-            return t("Same board — but you win by losing all your pieces or getting stuck.", "Та же доска — но побеждает тот, кто лишится всех шашек или не сможет ходить.")
-        case .international:
-            return t("10×10 board, 20 pieces each. You must play the capture that takes the most pieces.", "Доска 10×10, по 20 шашек. Бить нужно так, чтобы взять максимум шашек.")
-        case .english:
-            return t("8×8, forward-only capture for men, kings move one square only.", "8×8, бой только вперёд для простых шашек, дамка ходит на одну клетку.")
-        }
-    }
-
-    // MARK: - Primary actions
-
-    private var primaryActions: some View {
-        VStack(spacing: 14) {
-            Button {
-                showGame = true
-            } label: {
-                menuLabel(t("Play vs Bot", "Играть с ботом"), system: "person.fill.checkmark", filled: true)
-            }
-
-            Button {
-                if store.isPremium {
-                    showLobby = true
-                } else {
-                    showPremium = true
-                }
-            } label: {
-                menuLabel(t("Play Nearby (Wi-Fi/Bluetooth)", "Игра рядом (Wi-Fi/Bluetooth)"), system: "antenna.radiowaves.left.and.right", filled: false)
-            }
-        }
-    }
-
-    private func menuLabel(_ text: String, system: String, filled: Bool) -> some View {
-        HStack {
-            Image(systemName: system)
-            Text(text).fontWeight(.semibold)
-            Spacer()
-            if !filled {
-                Image(systemName: "chevron.right").font(.caption)
-            }
-        }
-        .foregroundStyle(filled ? wood : cream)
-        .padding(.vertical, 16)
-        .padding(.horizontal, 18)
-        .background(
-            RoundedRectangle(cornerRadius: 14)
-                .fill(filled ? brass : Color.white.opacity(0.06))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14)
-                        .stroke(brass.opacity(filled ? 0 : 0.5), lineWidth: 1)
-                )
-        )
-    }
-
-    // MARK: - Utility row
-
-    private var utilityRow: some View {
-        HStack(spacing: 12) {
-            smallActionButton(t("Stats", "Статистика"), system: "chart.bar.fill") { showStats = true }
-            smallActionButton(t("Rules", "Правила"), system: "book.fill") { showRules = true }
-            smallActionButton(t("Settings", "Настройки"), system: "gearshape.fill") { showSettings = true }
-        }
-    }
-
-    private func smallActionButton(_ title: String, system: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                Image(systemName: system)
-                Text(title).font(.system(size: 12, weight: .semibold))
-            }
-            .foregroundStyle(cream)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(felt.opacity(0.4))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(cream.opacity(0.15), lineWidth: 1))
-            )
-        }
-    }
+    #endif
 }
 
-#Preview {
-    ContentView()
-}
+#Preview { ContentView() }
