@@ -1,0 +1,57 @@
+[
+{
+"shots": [
+"russian_{}_suzani"
+],
+"bg": "#7A1F2B",
+"en": "A strong bot:\n4 levels",
+"ru": "Сильный бот:\n4 уровня"
+},
+{
+"shots": [
+"home_{}"
+],
+"bg": "#8A5A14",
+"en": "Four kinds\nof checkers",
+"ru": "Четыре вида\nшашек"
+},
+{
+"shots": [
+"international_{}_walnut",
+"english_{}_bukhara",
+"giveaway_{}_ebony",
+"human_{}_samarkand"
+],
+"cut": [
+0.125,
+0.735
+],
+"bg": "#3D2A5E",
+"en": "9 board\ndesigns",
+"ru": "9 досок\nна выбор"
+},
+{
+"shots": [
+"human_{}_samarkand"
+],
+"bg": "#1F3F7A",
+"en": "Two players\non one phone",
+"ru": "Вдвоём\nна одном телефоне"
+},
+{
+"shots": [
+"daily_{}_maple"
+],
+"bg": "#1B5E63",
+"en": "Puzzle\nof the day",
+"ru": "Задача\nдня"
+},
+{
+"shots": [
+"settings_{}"
+],
+"bg": "#2F5A2A",
+"en": "Sounds, hints,\n18 languages",
+"ru": "Звуки, подсказки,\n18 языков"
+}
+]
