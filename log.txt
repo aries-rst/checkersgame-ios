@@ -1,0 +1,9 @@
+phone iPhone 17 Pro Max iOS 26.5
+russian_en_suzani 56s 81843
+home_en 52s 358939
+home_ru 68s 364768
+home_uk_samarkand 56s 360396
+international_ru_walnut 50s 827318
+english_de_bukhara 96s 683306
+giveaway_ar_ebony 26s 637679
+human_uz_maple 55s 833684
