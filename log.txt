@@ -1,0 +1,25 @@
+phone iPhone 17 Pro Max iOS 26.5
+russian_en_suzani 73s 837802
+russian_ru_suzani 23s 837221
+home_en 11s 358503
+home_ru 9s 364357
+international_en_walnut 12s 825794
+international_ru_walnut 10s 829702
+english_en_bukhara 12s 676191
+english_ru_bukhara 11s 677230
+giveaway_en_ebony 9s 640735
+giveaway_ru_ebony 9s 639988
+human_en_samarkand 11s 848731
+human_ru_samarkand 11s 847724
+daily_en_maple 12s 466923
+daily_ru_maple 9s 465156
+settings_en 8s 296841
+settings_ru 11s 299309
+stats_en 12s 325547
+stats_ru 18s 316358
+premium_ja 31s 237528
+rules_en 28s 301815
+saves_en 90s 123360
+switch_id 23s 369290
+small iPhone SE (3rd generation) iOS 26.5
+russian_ru 36s 348823
