@@ -14,6 +14,7 @@ struct GameScreen: View {
         ZStack {
             ui.bg.ignoresSafeArea()
             VStack(spacing: 10) {
+                Spacer(minLength: 0)
                 if game.mode != .puzzle { player(-low) }
                 BoardView(shot: game.shot(theme.showMoves)) { game.tap($0) }
                     .frame(maxWidth: 700)
